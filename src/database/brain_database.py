@@ -34,6 +34,8 @@ class AtlasBrain:
         """
         logger.debug(f"Connecting to secure database engine at: {self.db_path}")
         try:
+            Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
+
             async with aiosqlite.connect(self.db_path) as conn:
                 await conn.execute("""
                     CREATE TABLE IF NOT EXISTS user_profile (

@@ -34,6 +34,7 @@ venv.bak/
 # === Banco de Dados Local (Preserva sua memória store original)
 *.db
 *.sqlite3
+/data/atlas.db
 
 # === Logs e Relatórios ===
 logs/

@@ -140,40 +140,41 @@ class AtlasBrainGraph:
         last_message = state["messages"][-1]
         tool_messages = []
 
-        logger.debug(
-            f"[DEBUG GRAPH] Analyzing messages for execution. Last message contains tool_calls? {hasattr(last_message, 'tool_calls')}"
-        )
-        if hasattr(last_message, "tool_calls"):
-            logger.debug(
-                f"[DEBUG GRAPH] Content of tool_calls: {last_message.tool_calls}"
-            )
+        calls = getattr(last_message, "tool_calls", None) or []
+        logger.debug(f"[DEBUG GRAPH] Detected {len(calls)} tool call(s) to process.")
 
-        for tool_call in last_message.tool_calls:
-            tool_name = tool_call["name"]
-            tool_args = tool_call["args"]
-            tool_id = tool_call["id"]
+        for tool_call in calls:
+            tool_name = tool_call.get("name")
+            tool_args = tool_call.get("args", {})
+            tool_id = tool_call.get("id")
 
             logger.info(
-                f"[DEBUG GRAPH] Running real tool: '{tool_name}' with ID '{tool_id}' and arguments: {tool_args}"
+                f"[DEBUG GRAPH] Running tool: '{tool_name}' with ID '{tool_id}' and arguments: {tool_args}"
             )
 
             if tool_name in TOOLS_MAP:
-                tool_result = await TOOLS_MAP[tool_name].ainvoke(input=tool_args)
-                logger.info(
-                    f"[DEBUG GRAPH] Raw result returned by the Tool function: {tool_result}"
-                )
-
-                t_msg = ToolMessage(content=str(tool_result), tool_call_id=tool_id)
-                logger.debug(
-                    f"[DEBUG GRAPH] ToolMessage object successfully generated: {t_msg}"
-                )
+                try:
+                    tool_result = await TOOLS_MAP[tool_name].ainvoke(input=tool_args)
+                    logger.info(
+                        f"[DEBUG GRAPH] Raw result returned by Tool '{tool_name}': {tool_result}"
+                    )
+                    t_msg = ToolMessage(content=str(tool_result), tool_call_id=tool_id)
+                except Exception as e:
+                    logger.warning(
+                        f"Tool execution validation error for '{tool_name}' with args {tool_args}: {e}"
+                    )
+                    t_msg = ToolMessage(
+                        content=f"Error executing tool '{tool_name}': {e}. Please apologize to the user and explain what went wrong.",
+                        tool_call_id=tool_id,
+                    )
                 tool_messages.append(t_msg)
             else:
-                logger.error(
-                    f"[DEBUG GRAPH] Error: Tool '{tool_name}' not found on the system map."
-                )
+                logger.warning(f"Requested tool '{tool_name}' is not present in TOOLS_MAP.")
                 tool_messages.append(
-                    ToolMessage(content="Error: Tool not found.", tool_call_id=tool_id)
+                    ToolMessage(
+                        content=f"Error: Tool '{tool_name}' does not exist.",
+                        tool_call_id=tool_id,
+                    )
                 )
 
         logger.info(
